@@ -6,7 +6,7 @@ Ailleurs   : python3 telecommande.py, puis ouvre l'adresse affichée.
 Aucune dépendance à installer.
 """
 import base64, concurrent.futures as cf, hashlib, ipaddress, json, os, queue, re
-import secrets, socket, ssl, struct, subprocess, sys, threading, time
+import secrets, select, socket, ssl, struct, subprocess, sys, threading, time
 import urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -61,7 +61,7 @@ header button{width:56px;flex:none}
 [data-k=rec]{color:var(--r)}
 [data-k].no{opacity:.35}
 body.learn #gear{background:var(--a);color:#1b1404}
-body.learn #pad,body.learn #fav{display:none}
+#diag{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--k);font-size:13px;color:var(--m);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}body.learn #diag,body.learn #pad,body.learn #fav{display:none}
 .d{display:flex;gap:10px;align-items:center;margin-top:10px}.d>span{flex:1;min-width:0;overflow-wrap:anywhere}.d small{display:block;color:var(--m)}#set button{min-height:44px;padding:0 14px}#set .big{width:100%;margin-top:12px;background:var(--a);color:#1b1404;font-weight:600}#set h2{font-size:16px;margin:22px 0 0}#set h2:first-child{margin:0}#set select,#set input,dialog input{width:100%;margin-top:8px}#fav button.on{background:var(--a);color:#1b1404}button:disabled{opacity:.6}
 #set{display:none;margin-top:14px;padding:16px;background:var(--k);border-radius:18px}
 body.learn #set{display:block}
@@ -83,8 +83,9 @@ dialog button{background:var(--k2);width:100%;margin-top:8px}
 </header>
 <section id="set"><h2>Mes écrans</h2><div id="mine"></div>
 <h2>Ajouter un écran</h2><button class="big" id="scan">Chercher sur le Wi-Fi</button><div id="found" role="status"></div>
-<h2>Ajouter avec son adresse IP</h2><select id="mt" aria-label="Type d'appareil"></select><input id="mi" inputmode="decimal" placeholder="192.168.1.20" aria-label="Adresse IP"><button style="width:100%;margin-top:8px" id="madd">Associer</button></section>
+<h2>Ajouter avec son adresse IP</h2><select id="mt" aria-label="Type d'appareil"></select><input id="mi" inputmode="decimal" placeholder="192.168.1.20" aria-label="Adresse IP"><button style="width:100%;margin-top:8px" id="madd">Associer</button><p style="margin:18px 0 0;color:var(--m);font-size:13px">Version 6</p></section>
 <div id="fav" aria-label="Écran à piloter"></div>
+<div id="diag" hidden></div>
 <main id="pad">
 <div class="row c3 sm"><button data-k="home">Accueil</button><button data-k="guide">Guide</button><button data-k="menu">Menu</button></div>
 <div class="mid">
@@ -118,9 +119,10 @@ function el(t,x,c){var n=document.createElement(t);if(x!=null)n.textContent=x;if
 async function api(p,body,ms){
   var c=new AbortController(),t=setTimeout(function(){c.abort()},ms||9000),r;
   try{r=await fetch("/api/"+p,{method:body?"POST":"GET",headers:{"X-Remote":"1"},body:body?JSON.stringify(body):undefined,signal:c.signal});
-    var j=await r.json();if(!r.ok)throw{m:j.error||"Demande refusée"};return j}
+    var j=await r.json();if(!r.ok)throw{m:j.error||"Demande refusée",d:j.detail};return j}
   catch(e){throw e.m?e:{m:"La télécommande s'est arrêtée. Rouvre-la avec son icône."}}
   finally{clearTimeout(t)}}
+function diag(t){$("diag").hidden=!t;$("diag").textContent=t?"Diagnostic : "+t:""}
 function dev(){return D.find(function(d){return d.id==cur})}
 function paint(){var d=dev();$("fav").textContent="";
   D.forEach(function(x){var b=el("button",x.name,x.id==cur?"on":"");b.setAttribute("aria-pressed",x.id==cur);b.onclick=function(){pick(x.id)};$("fav").append(b)});
@@ -128,7 +130,7 @@ function paint(){var d=dev();$("fav").textContent="";
   $("mine").textContent=D.length?"":"Aucun pour l'instant.";
   D.forEach(function(x){var r=el("div",null,"d"),s=el("span",x.name),b=el("button","Retirer");s.append(el("small",x.label+", "+x.ip));
     b.onclick=async function(){try{await api("remove",{id:x.id});await load()}catch(e){msg(e.m,1)}};r.append(s,b);$("mine").append(r)})}
-function pick(i){cur=i;try{localStorage.setItem("ecran",i)}catch(e){}paint();idle()}
+function pick(i){cur=i;try{localStorage.setItem("ecran",i)}catch(e){}diag();paint();idle()}
 function idle(){var d=dev();msg(d?d.name:"Ajoute un écran pour commencer")}
 function settings(on){document.body.classList.toggle("learn",on);on?msg("Écrans"):idle()}
 async function load(){try{var s=await api("state");D=s.devices;if(!dev())cur=D.length?D[0].id:null;
@@ -136,7 +138,7 @@ async function load(){try{var s=await api("state");D=s.devices;if(!dev())cur=D.l
     paint();if(!document.body.classList.contains("learn"))idle();return true}catch(e){msg(e.m,1)}}
 async function send(k){var d=dev();if(!d){msg("Ajoute d'abord un écran",1);return false}
   if(d.keys.indexOf(k)<0){msg("Touche absente sur "+d.name,1);return false}
-  try{var r=await api("send",{id:d.id,key:k},20000);msg(r.note||d.name);return true}catch(e){msg(e.m,1);return false}}
+  try{var r=await api("send",{id:d.id,key:k},20000);msg(r.note||d.name);diag();return true}catch(e){msg(e.m,1);diag(e.d);return false}}
 document.querySelectorAll("[data-k]").forEach(function(b){var k=b.dataset.k,ptr=0;
   b.addEventListener("contextmenu",function(e){e.preventDefault()});
   if(b.hasAttribute("data-h")){
@@ -153,7 +155,7 @@ async function pair(t,ip,name,secret){var me=++run,q=["samsung","lg"].indexOf(t)
     if(r.need){$("dp").textContent=r.hint;$("ds").value="";$("ds").placeholder=r.need;$("ds").setAttribute("aria-label",r.need);$("ds").hidden=$("dv").hidden=false;$("ds").focus();
       $("dv").onclick=function(){var v=$("ds").value.trim();if(v)pair(t,ip,name,v)};return}
     $("dp").textContent="C'est prêt.";$("found").textContent="";$("dx").textContent="Fermer"
-  }catch(e){if(run===me){$("dp").textContent=e.m;$("dx").textContent="Fermer"}}}
+  }catch(e){if(run===me){$("dp").textContent=e.m;diag(e.d);if(e.d)$("dp").textContent+=" ["+e.d+"]";$("dx").textContent="Fermer"}}}
 $("dx").onclick=function(){$("dlg").close()};
 $("dlg").addEventListener("close",function(){run++;if($("dp").textContent=="C'est prêt.")settings(false)});
 $("scan").onclick=async function(){var b=this;b.disabled=true;$("found").textContent="Recherche en cours, environ 15 secondes…";
@@ -195,6 +197,71 @@ def tls():
     return c
 
 
+class Flux:
+    """Connexion lisible et inscriptible depuis deux tâches à la fois, avec ou sans TLS."""
+
+    def __init__(self, s):
+        self.s, self.buf, self.lock, self.timeout = s, b"", threading.Lock(), 5
+        s.setblocking(False)
+
+    def _io(self, fn, end):
+        while True:
+            w = False
+            try:
+                with self.lock:
+                    return fn()
+            except (ssl.SSLWantReadError, BlockingIOError):
+                pass
+            except ssl.SSLWantWriteError:
+                w = True
+            left = 1 if end is None else end - time.time()
+            if left <= 0:
+                raise TimeoutError
+            try:
+                select.select([self.s], [self.s] if w else [], [], min(left, 1))
+            except ValueError:
+                raise OSError("fermé")
+
+    def _more(self, end):
+        d = self._io(lambda: self.s.recv(65536), end)
+        if not d:
+            raise OSError("fermé par l'appareil")
+        self.buf += d
+
+    def _end(self):
+        return None if self.timeout is None else time.time() + self.timeout
+
+    def read(self, n):
+        end = self._end()
+        while len(self.buf) < n:
+            self._more(end)
+        o, self.buf = self.buf[:n], self.buf[n:]
+        return o
+
+    def readline(self):
+        end = self._end()
+        while b"\n" not in self.buf:
+            if len(self.buf) > 20000:
+                raise OSError("réponse inattendue")
+            self._more(end)
+        return self.read(self.buf.index(b"\n") + 1)
+
+    def write(self, b):
+        end = time.time() + 5
+        while b:
+            try:
+                b = b[self._io(lambda: self.s.send(b), end):]
+            except ValueError:
+                raise OSError("fermé")
+
+    def close(self):
+        try:
+            self.s.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        self.s.close()
+
+
 class WS:
     """Petit client WebSocket, sans dépendance."""
 
@@ -206,25 +273,24 @@ class WS:
                 s = tls().wrap_socket(s)
             key = base64.b64encode(os.urandom(16)).decode()
             path = (u.path or "/") + ("?" + u.query if u.query else "")
-            s.sendall((f"GET {path} HTTP/1.1\r\nHost: {u.hostname}:{u.port}\r\nUpgrade: websocket\r\n"
-                       f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
-            self.f = s.makefile("rb")
-            if b" 101 " not in self.f.readline():
-                raise OSError("connexion WebSocket refusée")
-            while self.f.readline() not in (b"\r\n", b""):
+            self.f = f = Flux(s)
+            f.timeout = timeout
+            f.write((f"GET {path} HTTP/1.1\r\nHost: {u.hostname}:{u.port}\r\nUpgrade: websocket\r\n"
+                     f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+            top = f.readline()
+            if b" 101 " not in top:
+                raise OSError("WebSocket refusé : " + top.decode("latin1").strip()[:60])
+            while f.readline().strip():
                 pass
         except BaseException:
             s.close()
             raise
-        s.settimeout(None)
-        self.s, self.q, self.open, self.lock = s, queue.Queue(), True, threading.Lock()
+        f.timeout = None
+        self.q, self.open, self.lock = queue.Queue(), True, threading.Lock()
         threading.Thread(target=self._read, daemon=True).start()
 
     def _n(self, n):
-        b = self.f.read(n)
-        if len(b) < n:
-            raise OSError("fermé")
-        return b
+        return self.f.read(n)
 
     def _read(self):
         buf = b""
@@ -257,7 +323,7 @@ class WS:
         m, n = os.urandom(4), len(d)
         h = bytes([128 | op]) + (bytes([128 | n]) if n < 126 else b"\xfe" + struct.pack(">H", n))
         with self.lock:
-            self.s.sendall(h + m + bytes(c ^ m[i % 4] for i, c in enumerate(d)))
+            self.f.write(h + m + bytes(c ^ m[i % 4] for i, c in enumerate(d)))
 
     def send(self, t):
         if not self.open:
@@ -275,11 +341,7 @@ class WS:
 
     def close(self):
         self.open = False
-        try:
-            self.s.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
-        self.s.close()
+        self.f.close()
 
 
 def wake(mac):
@@ -714,7 +776,8 @@ class PBLink:
         c.load_cert_chain(cert)
         s = socket.create_connection((ip, port), 5)
         try:
-            self.s = c.wrap_socket(s)
+            c = c.wrap_socket(s)
+            self.f, self.cert = Flux(c), c.getpeercert(True)
         except BaseException:
             s.close()
             raise
@@ -722,35 +785,22 @@ class PBLink:
 
     def send(self, b):
         with self.lock:
-            self.s.sendall(varint(len(b)) + b)
-
-    def _n(self, n):
-        o = b""
-        while len(o) < n:
-            c = self.s.recv(n - len(o))
-            if not c:
-                raise OSError("fermé")
-            o += c
-        return o
+            self.f.write(varint(len(b)) + b)
 
     def recv(self):
         n = s = 0
         while True:
-            c = self._n(1)[0]
+            c = self.f.read(1)[0]
             n |= (c & 127) << s
             s += 7
             if c < 128:
                 break
         if n > 1000000:
             raise OSError("message trop long")
-        return unpb(self._n(n))
+        return unpb(self.f.read(n))
 
     def close(self):
-        try:
-            self.s.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
-        self.s.close()
+        self.f.close()
 
 
 class Android(Pilote):
@@ -773,7 +823,7 @@ class Android(Pilote):
             if self.pairing:
                 self.pairing.close()
             p = self.pairing = PBLink(self.ip, 6467, self.CERT)
-            p.s.settimeout(12)
+            p.f.timeout = 12
             enc = pb((1, 3), (2, 6))
             for msg, reply in (((10, pb((1, b"atvremote"), (2, APP.encode()))), 11),
                                ((20, pb((1, enc), (3, 1))), 20), ((30, pb((1, enc), (2, 1))), 31)):
@@ -790,7 +840,7 @@ class Android(Pilote):
             raise Erreur("Association expirée. Recommence.")
         with open(self.CERT) as f:
             mine = ssl.PEM_cert_to_DER_cert("-----BEGIN CERTIFICATE-----" + f.read().split("-----BEGIN CERTIFICATE-----")[1])
-        h = hashlib.sha256(b"".join(rsa_numbers(mine) + rsa_numbers(p.s.getpeercert(True))) + bytes.fromhex(code[2:])).digest()
+        h = hashlib.sha256(b"".join(rsa_numbers(mine) + rsa_numbers(p.cert)) + bytes.fromhex(code[2:])).digest()
         if h[0] != int(code[:2], 16):
             raise Erreur("Code incorrect. Vérifie-le et valide à nouveau.")
         p.send(pb(*head, (40, pb((1, h)))))
@@ -806,7 +856,7 @@ class Android(Pilote):
         self.close()
         try:
             l = PBLink(self.ip, 6466, self.CERT)
-            l.s.settimeout(8)
+            l.f.timeout = 8
             self.link = l
             while not self.up:
                 self.handle(l, l.recv())
@@ -816,7 +866,7 @@ class Android(Pilote):
         except BaseException:
             self.close()
             raise
-        l.s.settimeout(None)
+        l.f.timeout = None
         threading.Thread(target=self.read, args=(l,), daemon=True).start()
 
     def handle(self, l, m):
@@ -896,6 +946,8 @@ def check_ip(ip):
 def explain(e):
     if isinstance(e, Erreur):
         return str(e)
+    if isinstance(e, urllib.error.HTTPError):
+        return f"L'écran répond mais refuse cette touche (code {e.code})."
     if isinstance(e, (TimeoutError, cf.TimeoutError)):
         return "Pas de réponse. Vérifie que l'écran est allumé et accepte la demande qui s'affiche dessus."
     return "Écran injoignable. Vérifie qu'il est allumé et sur le même Wi-Fi."
@@ -942,6 +994,8 @@ def do_send(b):
                 p.send(k)
             except (TimeoutError, cf.TimeoutError):
                 raise
+            except urllib.error.HTTPError:
+                raise
             except OSError:          # liaison coupée pendant la veille : on renoue une fois
                 p.close()
                 p.send(k)
@@ -957,6 +1011,22 @@ def do_send(b):
             p.close()
             raise
     return {"ok": True}
+
+
+PORTS = (80, 1925, 3000, 3001, 6466, 6467, 8001, 8002, 8060, 8080)
+
+
+def detail(e, b):
+    """Ligne technique à montrer en cas de panne. Ne contient aucun code ni mot de passe."""
+    try:
+        ip = check_ip(str(b.get("ip") or str(b.get("id", "")).split("-")[-1]))
+        t = b.get("type") or str(b.get("id", "")).split("-")[0]
+        with cf.ThreadPoolExecutor(10) as ex:
+            up = [str(p) for p, o in zip(PORTS, ex.map(lambda p: is_open(ip, p, 1), PORTS)) if o]
+        why = type(e).__name__ + (" " + str(e)[:90] if isinstance(e, OSError) else "")
+        return f"{t} {ip} / touche {b.get('key', 'association')} / {why} / ports ouverts : {', '.join(up) or 'aucun'}"
+    except Exception:
+        return type(e).__name__
 
 
 def do_remove(b):
@@ -1093,7 +1163,7 @@ class Web(BaseHTTPRequestHandler):
         except Exception as e:
             if not isinstance(e, (Erreur, OSError, TimeoutError, cf.TimeoutError)):
                 print("Erreur :", repr(e))
-            self.out(502, {"error": explain(e)})
+            self.out(502, {"error": explain(e), "detail": detail(e, b) if self.path != "/api/scan" else ""})
 
 
 class Serveur(ThreadingHTTPServer):
