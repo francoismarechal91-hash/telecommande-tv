@@ -1,30 +1,24 @@
-# Télécommande TV
+# Télécommande
 
-Une télécommande sur téléphone pour décodeur TV, servie par un petit relais ESP32 qui convertit le Wi-Fi en infrarouge. Elle apprend les touches de la télécommande d'origine.
+Pilote depuis un iPhone les écrans et box connectés au même Wi-Fi, sans ordinateur ni boîtier.
 
-Projet personnel, sans lien avec un opérateur TV. Le programme compile pour ESP32 (support Arduino 3.3.13), mais n'a pas encore été essayé sur une vraie carte.
+**Ouvrir : https://francoismarechal91-hash.github.io/telecommande-tv/**
 
-## Matériel
+`telecommande.py` tourne dans l'app gratuite a-Shell mini et affiche la télécommande dans son navigateur intégré. Python seul suffit, rien d'autre à installer.
 
-- Carte ESP32 DevKit classique et câble USB de données
-- Module émetteur infrarouge à 3 broches, avec transistor
-- Récepteur infrarouge 38 kHz (VS1838B, KY-022)
-- Quelques fils
+| Appareil | Association |
+|---|---|
+| Samsung (Tizen, 2016 et après) | Accepter sur la télé |
+| LG webOS | Accepter sur la télé |
+| Android TV / Google TV | Code affiché sur la télé |
+| Sony Bravia | Clé pré-partagée à créer sur la télé |
+| Philips (anciens modèles) | Aucune |
+| Décodeur Orange | Aucune |
+| Freebox Révolution et anciennes | Code télécommande |
+| Roku | Aucune |
 
-| Module | Signal | Alimentation | Masse |
-|---|---|---|---|
-| Émetteur | GPIO 4 | 5V (VIN) | GND |
-| Récepteur | GPIO 27 | 3V3, jamais 5V | GND |
+Testé avec des appareils simulés, pas encore sur du vrai matériel.
 
-## Installation
+Les autorisations données par les écrans restent sur l'iPhone, dans `.telecommande_ecrans.json` et `.telecommande_android.pem`. Ne les publiez pas.
 
-1. Sur un ordinateur, installer Arduino IDE et le support « esp32 » d'Espressif.
-2. Ouvrir `TelecommandeTV/TelecommandeTV.ino` et remplir le nom et le mot de passe du Wi-Fi (2,4 GHz).
-3. Choisir la carte « ESP32 Dev Module », puis téléverser.
-4. Sur le téléphone, connecté au même Wi-Fi, ouvrir `http://telecommande.local`.
-5. Sur iPhone, dans Safari : Partager, puis « Sur l'écran d'accueil ».
-6. Ouvrir les réglages en haut à droite et apprendre chaque touche.
-
-Ne publiez jamais le fichier une fois votre mot de passe Wi-Fi rempli.
-
-`index.html` est un aperçu de l'interface. Il ne commande aucun appareil.
+Le dossier `infrarouge` contient le programme ESP32 pour les appareils sans commande Wi-Fi. Projet personnel, sans lien avec les marques citées.
