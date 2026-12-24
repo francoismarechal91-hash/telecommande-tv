@@ -116,15 +116,15 @@ function name(k){var b=document.querySelector('[data-k="'+k+'"]');return b.getAt
 function paint(){document.querySelectorAll("[data-k]").forEach(function(b){b.classList.toggle("no",S.learned.indexOf(b.dataset.k)<0)});
   $("fq").value=S.freq;$("rp").value=S.rep;$("fav").textContent="";
   S.favs.forEach(function(f){var b=document.createElement("button");b.textContent=f[0];b.onclick=function(){zap(f)};$("fav").append(b)})}
-function idle(){msg(DEMO?"Aperçu, sans décodeur":S.learned.length?"Prête":"Aucune touche apprise. Ouvre les réglages en haut à droite.")}
+function idle(){msg(DEMO?"Démo : aucun boîtier relié, la box ne réagira pas":S.learned.length?"Prête":"Aucune touche apprise. Ouvre les réglages en haut à droite.")}
 async function load(){try{S=await api("state");if(!S.favs||!S.favs.length)S.favs=DEF.slice();paint();idle()}catch(e){msg("Boîtier injoignable. Vérifie le Wi-Fi.",1)}}
 async function send(k){
   if(S.learned.indexOf(k)<0){msg("« "+name(k)+" » n'est pas encore apprise",1);return false}
-  try{await api("send?k="+k,"");msg(name(k));if(navigator.vibrate)navigator.vibrate(12);return true}
+  try{await api("send?k="+k,"");msg(DEMO?name(k)+" : démo, rien n'est envoyé à la box":name(k));if(navigator.vibrate)navigator.vibrate(12);return true}
   catch(e){msg(e.code?"Envoi refusé par le boîtier":"Boîtier injoignable. Vérifie le Wi-Fi.",1);return false}}
 var zapping=false;
 async function zap(f){if(zapping)return;zapping=true;
-  try{for(var d of f[1]){if(!await send("n"+d))return;await wait(300)}msg(f[0])}finally{zapping=false}}
+  try{for(var d of f[1]){if(!await send("n"+d))return;await wait(300)}if(!DEMO)msg(f[0])}finally{zapping=false}}
 /* appui long = répétition */
 var held=null;
 document.querySelectorAll("[data-k]").forEach(function(b){var k=b.dataset.k,ptr=0;
@@ -164,5 +164,11 @@ $("add").onclick=function(){if($("fl").children.length<20)row(["",""])};
 $("save").onclick=async function(){var l=[].map.call($("fl").children,function(d){var i=d.querySelectorAll("input");return[i[0].value.trim(),i[1].value.replace(/\D/g,"")]}).filter(function(f){return f[0]&&f[1]});
   try{await api("favs",JSON.stringify(l));S.favs=l;paint();msg("Favoris enregistrés")}catch(e){msg("Favoris non enregistrés",1)}};
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&!document.body.classList.contains("learn"))load()});
+/* mise à jour automatique */
+var VERSION="3";
+async function maj(){try{var r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;var v=String((await r.json()).version);
+  if(v!==VERSION&&new URLSearchParams(location.search).get("v")!==v)location.replace("./?v="+encodeURIComponent(v))}catch(e){}}
+document.addEventListener("visibilitychange",function(){if(!document.hidden)maj()});
+maj();
 load();
 </script></body></html>
