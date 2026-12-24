@@ -31,8 +31,8 @@ h2{font-size:18px;margin:26px 0 6px}ol{margin:0;padding:0 0 0 22px;color:#b4babf
 <h2>Bon à savoir</h2>
 <p>L'iPhone et l'écran doivent être sur le même Wi-Fi. La dernière version est téléchargée à chaque ouverture.</p>
 <script>
-var VERSION="4",U="https://francoismarechal91-hash.github.io/telecommande-tv/telecommande.py";
-document.getElementById("go").href="ashell:"+encodeURIComponent("cd ~/Documents\ncurl -sfL --connect-timeout 5 --max-time 20 -o telecommande.new "+U+" && mv telecommande.new telecommande.py\npython3 telecommande.py");
+var VERSION="5",U="https://francoismarechal91-hash.github.io/telecommande-tv/telecommande.py";
+document.getElementById("go").href="ashell:"+encodeURIComponent("cd ~/Documents\ncurl -fL -sS --connect-timeout 5 --max-time 30 -o telecommande.new "+U+"\nmv -f telecommande.new telecommande.py\npython3 telecommande.py");
 async function maj(){try{var r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;var v=String((await r.json()).version);
 if(v!==VERSION&&new URLSearchParams(location.search).get("v")!==v)location.replace("./?v="+encodeURIComponent(v))}catch(e){}}
 document.addEventListener("visibilitychange",function(){if(!document.hidden)maj()});maj();

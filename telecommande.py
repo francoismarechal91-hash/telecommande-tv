@@ -10,7 +10,7 @@ import secrets, socket, ssl, struct, subprocess, sys, threading, time
 import urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = 8765
+PORT = 8917
 IPHONE = sys.platform == "ios" or "a-Shell" in sys.executable + sys.prefix + os.environ.get("APPDIR", "")
 # Sur iPhone, seul le dossier Documents est accessible en écriture.
 DIR = os.path.join(os.path.expanduser("~"), "Documents") if IPHONE else os.path.expanduser("~")
